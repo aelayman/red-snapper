@@ -96,7 +96,7 @@
                     <RadioButton Content="{StaticResource IconPixelate}" ToolTip="Pixelate" Tag="Pixelate" GroupName="tools" Click="Tool_Click" Style="{StaticResource RailTool}" />
                     <RadioButton Content="{StaticResource IconBlur}" ToolTip="Blur" Tag="Blur" GroupName="tools" Click="Tool_Click" Style="{StaticResource RailTool}" />
                     <RadioButton Content="{StaticResource IconRedact}" ToolTip="Redact" Tag="Solid" GroupName="tools" Click="Tool_Click" Style="{StaticResource RailTool}" />
-                    <RadioButton Content="{StaticResource IconFill}" ToolTip="Erase &amp; fill (remove content, blend with background)" Tag="Fill" GroupName="tools" Click="Tool_Click" Style="{StaticResource RailTool}" />
+                    <RadioButton Content="{StaticResource IconFill}" ToolTip="Erase &amp; Fill" Tag="Fill" GroupName="tools" Click="Tool_Click" Style="{StaticResource RailTool}" />
                     <Rectangle Height="1" Margin="10,4" Fill="{StaticResource ChromeBorder}" />
                     <RadioButton Content="{StaticResource IconCrop}" ToolTip="Crop" Tag="Crop" GroupName="tools" Click="Tool_Click" Style="{StaticResource RailTool}" />
                 </StackPanel>

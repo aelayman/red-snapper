@@ -360,7 +360,7 @@ public sealed class RedactAnnotation : Annotation
     // (text on a flat purple background becomes plain purple; gradients continue smoothly).
     private static BitmapSource FillFromSurroundings(BitmapSource src, Int32Rect rect)
     {
-        const int strip = 3;
+        const int strip = 8;  // Increased from 3 to sample further from edges and avoid remaining strokes
         int sw = src.PixelWidth, sh = src.PixelHeight;
         var all = new FormatConvertedBitmap(src, PixelFormats.Bgra32, null, 0);
         int w = rect.Width, h = rect.Height;
