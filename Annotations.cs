@@ -8,7 +8,7 @@ using System.Windows.Media.Imaging;
 
 namespace RedSnapper;
 
-public enum Tool { Select, Arrow, Line, Rectangle, Ellipse, Highlight, Pen, Text, Step, Pixelate, Blur, Solid, Crop }
+public enum Tool { Select, Arrow, Line, Rectangle, Ellipse, Highlight, Pen, Text, Step, Pixelate, Blur, Solid, Fill, Crop }
 
 public abstract class Annotation
 {
@@ -279,7 +279,7 @@ public sealed class StepAnnotation : Annotation
     }
 }
 
-public enum RedactMode { Pixelate, Solid, Blur }
+public enum RedactMode { Pixelate, Solid, Blur, Fill }
 
 public sealed class RedactAnnotation : Annotation
 {
@@ -313,7 +313,12 @@ public sealed class RedactAnnotation : Annotation
 
         if (cachedPixels == null || !ReferenceEquals(cachedSource, baseImage) || !cachedRect.Equals(rect))
         {
-            cachedPixels = Mode == RedactMode.Blur ? Blur(baseImage, rect) : Pixelate(baseImage, rect);
+            cachedPixels = Mode switch
+            {
+                RedactMode.Blur => Blur(baseImage, rect),
+                RedactMode.Fill => FillFromSurroundings(baseImage, rect),
+                _ => Pixelate(baseImage, rect),
+            };
             cachedSource = baseImage;
             cachedRect = rect;
         }
@@ -349,6 +354,103 @@ public sealed class RedactAnnotation : Annotation
         var result = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, px, stride);
         result.Freeze();
         return result;
+    }
+
+    // Replaces the rect with a blend of the pixels just outside it, so removed content leaves no trace
+    // (text on a flat purple background becomes plain purple; gradients continue smoothly).
+    private static BitmapSource FillFromSurroundings(BitmapSource src, Int32Rect rect)
+    {
+        const int strip = 3;
+        int sw = src.PixelWidth, sh = src.PixelHeight;
+        var all = new FormatConvertedBitmap(src, PixelFormats.Bgra32, null, 0);
+        int w = rect.Width, h = rect.Height;
+
+        byte[] Read(int x, int y, int rw, int rh)
+        {
+            var buf = new byte[rw * rh * 4];
+            if (rw > 0 && rh > 0) all.CopyPixels(new Int32Rect(x, y, rw, rh), buf, rw * 4, 0);
+            return buf;
+        }
+
+        // Median per channel is robust against text/strokes touching the border.
+        static byte[]? Median(byte[] buf, int count)
+        {
+            if (count == 0) return null;
+            var result = new byte[3];
+            var vals = new byte[count];
+            for (int c = 0; c < 3; c++)
+            {
+                for (int i = 0; i < count; i++) vals[i] = buf[i * 4 + c];
+                Array.Sort(vals);
+                result[c] = vals[count / 2];
+            }
+            return result;
+        }
+
+        int lw = Math.Min(strip, rect.X), rw2 = Math.Min(strip, sw - rect.X - w);
+        int th = Math.Min(strip, rect.Y), bh = Math.Min(strip, sh - rect.Y - h);
+
+        var left = new byte[h][]; var right = new byte[h][];
+        var leftBuf = Read(rect.X - lw, rect.Y, lw, h);
+        var rightBuf = Read(rect.X + w, rect.Y, rw2, h);
+        for (int y = 0; y < h; y++)
+        {
+            left[y] = Median(Row(leftBuf, y, lw), lw)!;
+            right[y] = Median(Row(rightBuf, y, rw2), rw2)!;
+        }
+
+        var top = new byte[w][]; var bottom = new byte[w][];
+        var topBuf = Read(rect.X, rect.Y - th, w, th);
+        var bottomBuf = Read(rect.X, rect.Y + h, w, bh);
+        for (int x = 0; x < w; x++)
+        {
+            top[x] = Median(Column(topBuf, x, w, th), th)!;
+            bottom[x] = Median(Column(bottomBuf, x, w, bh), bh)!;
+        }
+
+        var px = new byte[w * h * 4];
+        for (int y = 0; y < h; y++)
+        {
+            double v = (y + 0.5) / h;
+            for (int x = 0; x < w; x++)
+            {
+                double u = (x + 0.5) / w;
+                int i = (y * w + x) * 4;
+                for (int c = 0; c < 3; c++)
+                {
+                    double? horiz = Lerp(left[y], right[y], u, c);
+                    double? vert = Lerp(top[x], bottom[x], v, c);
+                    double value = horiz.HasValue && vert.HasValue ? (horiz.Value + vert.Value) / 2
+                        : horiz ?? vert ?? 255;
+                    px[i + c] = (byte)Math.Round(value);
+                }
+                px[i + 3] = 255;
+            }
+        }
+
+        var result = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, px, w * 4);
+        result.Freeze();
+        return result;
+
+        static byte[] Row(byte[] buf, int y, int rowWidth)
+        {
+            var row = new byte[rowWidth * 4];
+            Array.Copy(buf, y * rowWidth * 4, row, 0, row.Length);
+            return row;
+        }
+
+        static byte[] Column(byte[] buf, int x, int rowWidth, int rows)
+        {
+            var col = new byte[rows * 4];
+            for (int r = 0; r < rows; r++) Array.Copy(buf, (r * rowWidth + x) * 4, col, r * 4, 4);
+            return col;
+        }
+
+        static double? Lerp(byte[]? a, byte[]? b, double t, int c)
+        {
+            if (a != null && b != null) return a[c] * (1 - t) + b[c] * t;
+            return a?[c] ?? b?[c];
+        }
     }
 
     private static void BoxBlur(byte[] src, byte[] dst, int w, int h, int r, bool horizontal)
