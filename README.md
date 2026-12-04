@@ -82,7 +82,7 @@ turn "Start with Windows" on or off. To remove Red Snapper, run **Uninstall.cmd*
 - Annotations are saved with each capture and stay editable: reopen it from History to move, change or delete
   them. The original image is never modified; Copy/Save export a flattened copy
 - Annotation editor: select/move/resize, arrow (several head styles), line, rectangle, ellipse, pen, highlight,
-  text, numbered steps, pixelate, blur, solid redact, and crop. Color and width controls. Undo/redo, Delete.
+  text, numbered steps, pixelate, blur, solid redact, erase & fill, and crop. Color and width controls. Undo/redo, Delete.
 - Copy to clipboard (Ctrl+C), Save (Ctrl+S), Save As (PNG/JPEG/BMP), and a "Copy Text" button (OCR)
 - Open existing images (file picker or command-line argument)
 - Zoom with Ctrl+mouse wheel or the zoom bar

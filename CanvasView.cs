@@ -434,6 +434,8 @@ public sealed class CanvasView : FrameworkElement
                 return new RedactAnnotation { Mode = RedactMode.Blur, P1 = p, P2 = p };
             case Tool.Solid:
                 return new RedactAnnotation { Mode = RedactMode.Solid, P1 = p, P2 = p };
+            case Tool.Fill:
+                return new RedactAnnotation { Mode = RedactMode.Fill, P1 = p, P2 = p };
             default: return null;
         }
     }
