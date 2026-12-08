@@ -311,7 +311,7 @@ public partial class EditorWindow : Window
     {
         var t = View.Tool;
         bool select = t == Tool.Select;
-        bool noColor = t is Tool.Pixelate or Tool.Blur or Tool.Solid or Tool.Crop;
+        bool noColor = t is Tool.Pixelate or Tool.Blur or Tool.Solid or Tool.Fill or Tool.Crop;
         ColorGroup.Visibility = noColor ? Visibility.Collapsed : Visibility.Visible;
         WidthGroup.Visibility = noColor || t == Tool.Highlight ? Visibility.Collapsed : Visibility.Visible;
         HeadGroup.Visibility = select || t == Tool.Arrow ? Visibility.Visible : Visibility.Collapsed;
