@@ -19,4 +19,11 @@
     <Resource Include="app.ico" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Remove="RedSnapper.Tests\**" />
+    <EmbeddedResource Remove="RedSnapper.Tests\**" />
+    <None Remove="RedSnapper.Tests\**" />
+    <Page Remove="RedSnapper.Tests\**" />
+  </ItemGroup>
+
 </Project>
