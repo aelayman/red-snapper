@@ -29,9 +29,11 @@ Red Snapper **requires** the **.NET 10 Desktop Runtime** to run. Install it firs
 3. Double-click **Install.cmd**. Answer the two questions (press Enter to accept the first one, which makes Red
    Snapper start when you sign in). The little red fish appears in the system tray when it's ready.
 
-To update, extract the new zip and run **Install.cmd** again. To remove it, run **Uninstall.cmd**.
+To update, download the zip again and run **Install.cmd**. To remove it, run **Uninstall.cmd**.
 
-(`RedSnapper-Setup.exe` is also available for PCs that allow unsigned installers.)
+Prefer a regular installer with a Start Menu entry and an uninstaller in "Apps & features"? Download
+[`RedSnapper-Setup.exe`](installer/Output/RedSnapper-Setup.exe) instead and double-click it. It's unsigned, so
+some PCs (and company IT policies) will block or warn about it — if that happens, use the zip above instead.
 
 **Take a screenshot**
 

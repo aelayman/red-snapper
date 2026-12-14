@@ -1,0 +1,48 @@
+name: Publish installers
+
+# Keeps installer/Output/RedSnapper.zip and installer/Output/RedSnapper-Setup.exe
+# (the files the README links to) in sync with the current source, so they
+# never go stale the way the zip did after the .NET 10 upgrade.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  publish-installers:
+    runs-on: windows-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Install Inno Setup 6
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
+      - name: Rebuild the zip package
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File installer\build-zip.ps1
+
+      - name: Rebuild the Setup.exe installer
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File installer\build.ps1
+
+      - name: Commit the installers if they changed
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f installer/Output/RedSnapper.zip installer/Output/RedSnapper-Setup.exe
+          if (git diff --cached --quiet) {
+            Write-Host "Installers are already up to date."
+          } else {
+            git commit -m "Auto-rebuild installers [skip ci]"
+            git push
+          }
