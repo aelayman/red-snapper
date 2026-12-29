@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace RedSnapper;
 
@@ -24,6 +26,7 @@ public sealed class AnnotationData
     public bool Dashed { get; set; }
     public bool Filled { get; set; }
     public List<double>? Points { get; set; }
+    public string? PatchPng { get; set; }
 }
 
 internal static class AnnotationStore
@@ -55,6 +58,11 @@ internal static class AnnotationStore
             case RedactAnnotation r:
                 d.Type = "redact"; d.Kind = r.Mode.ToString();
                 (d.X1, d.Y1, d.X2, d.Y2) = (r.P1.X, r.P1.Y, r.P2.X, r.P2.Y);
+                break;
+            case MovePatchAnnotation m:
+                d.Type = "movepatch";
+                (d.X1, d.Y1, d.X2, d.Y2) = (m.P1.X, m.P1.Y, m.P2.X, m.P2.Y);
+                d.PatchPng = m.Patch != null ? EncodePng(m.Patch) : null;
                 break;
             case TextAnnotation t:
                 d.Type = "text"; d.Text = t.Text; d.FontSize = t.FontSize;
@@ -90,6 +98,8 @@ internal static class AnnotationStore
             "crop" => new CropAnnotation { Area = new Rect(new Point(d.X1, d.Y1), new Point(d.X2, d.Y2)) },
             "redact" when Enum.TryParse<RedactMode>(d.Kind, out var mode) =>
                 new RedactAnnotation { Mode = mode, P1 = new Point(d.X1, d.Y1), P2 = new Point(d.X2, d.Y2) },
+            "movepatch" when !string.IsNullOrEmpty(d.PatchPng) =>
+                new MovePatchAnnotation { P1 = new Point(d.X1, d.Y1), P2 = new Point(d.X2, d.Y2), Patch = DecodePng(d.PatchPng) },
             "text" => new TextAnnotation { Text = d.Text ?? "", FontSize = d.FontSize > 0 ? d.FontSize : 24, Position = new Point(d.X1, d.Y1) },
             "step" => new StepAnnotation { Number = d.Number, Center = new Point(d.X1, d.Y1) },
             _ => null,
@@ -100,5 +110,22 @@ internal static class AnnotationStore
             a.Thickness = d.Thickness;
         }
         return a;
+    }
+
+    private static string EncodePng(BitmapSource bitmap)
+    {
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var stream = new MemoryStream();
+        encoder.Save(stream);
+        return Convert.ToBase64String(stream.ToArray());
+    }
+
+    private static BitmapSource DecodePng(string base64)
+    {
+        using var stream = new MemoryStream(Convert.FromBase64String(base64));
+        var decoded = BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+        decoded.Freeze();
+        return decoded;
     }
 }

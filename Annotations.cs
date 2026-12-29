@@ -279,6 +279,20 @@ public sealed class StepAnnotation : Annotation
     }
 }
 
+// Shared by RedactAnnotation and MovePatchAnnotation to turn a device-independent selection box
+// into a valid pixel rect clamped to the base image bounds.
+internal static class PixelRectHelper
+{
+    public static Int32Rect Clamp(Rect r, int maxW, int maxH)
+    {
+        int x = (int)Math.Max(0, Math.Floor(r.X));
+        int y = (int)Math.Max(0, Math.Floor(r.Y));
+        int right = (int)Math.Min(maxW, Math.Ceiling(r.Right));
+        int bottom = (int)Math.Min(maxH, Math.Ceiling(r.Bottom));
+        return new Int32Rect(x, y, Math.Max(0, right - x), Math.Max(0, bottom - y));
+    }
+}
+
 public enum RedactMode { Pixelate, Solid, Blur, Fill }
 
 public sealed class RedactAnnotation : Annotation
@@ -308,7 +322,7 @@ public sealed class RedactAnnotation : Annotation
             return;
         }
 
-        var rect = Clamp(box, baseImage.PixelWidth, baseImage.PixelHeight);
+        var rect = PixelRectHelper.Clamp(box, baseImage.PixelWidth, baseImage.PixelHeight);
         if (rect.Width < 1 || rect.Height < 1) return;
 
         if (cachedPixels == null || !ReferenceEquals(cachedSource, baseImage) || !cachedRect.Equals(rect))
@@ -324,15 +338,6 @@ public sealed class RedactAnnotation : Annotation
         }
 
         dc.DrawImage(cachedPixels, new Rect(rect.X, rect.Y, rect.Width, rect.Height));
-    }
-
-    private static Int32Rect Clamp(Rect r, int maxW, int maxH)
-    {
-        int x = (int)Math.Max(0, Math.Floor(r.X));
-        int y = (int)Math.Max(0, Math.Floor(r.Y));
-        int right = (int)Math.Min(maxW, Math.Ceiling(r.Right));
-        int bottom = (int)Math.Min(maxH, Math.Ceiling(r.Bottom));
-        return new Int32Rect(x, y, Math.Max(0, right - x), Math.Max(0, bottom - y));
     }
 
     private static BitmapSource Blur(BitmapSource src, Int32Rect rect)
@@ -509,5 +514,39 @@ public sealed class RedactAnnotation : Annotation
         var result = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, px, stride);
         result.Freeze();
         return result;
+    }
+}
+
+// A rectangle of pixels lifted out of the base image at creation time and redrawn on top wherever it's
+// moved. The hole it leaves behind is a separate RedactAnnotation (Mode = Fill) added underneath it, so
+// moving this patch away reveals a background reconstructed from the surrounding pixels.
+public sealed class MovePatchAnnotation : Annotation
+{
+    public Point P1 { get; set; }
+    public Point P2 { get; set; }
+
+    // Captured once, up front: resizing/moving the patch never re-samples the (possibly since-edited) base image.
+    public BitmapSource? Patch { get; set; }
+
+    public override Rect Bounds => new(P1, P2);
+
+    public override void Move(Vector delta)
+    {
+        P1 += delta;
+        P2 += delta;
+    }
+
+    public override void Draw(DrawingContext dc, BitmapSource baseImage)
+    {
+        if (Patch == null) return;
+        dc.DrawImage(Patch, Bounds);
+    }
+
+    public static BitmapSource Capture(BitmapSource baseImage, Rect area)
+    {
+        var rect = PixelRectHelper.Clamp(area, baseImage.PixelWidth, baseImage.PixelHeight);
+        var converted = new FormatConvertedBitmap(new CroppedBitmap(baseImage, rect), PixelFormats.Bgra32, null, 0);
+        converted.Freeze();
+        return converted;
     }
 }

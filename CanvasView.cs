@@ -12,6 +12,10 @@ public sealed class CanvasView : FrameworkElement
 {
     private const double HandleSize = 9;
 
+    private static readonly Brush CutoutFillBrush = Freeze(new SolidColorBrush(Color.FromArgb(0x33, 30, 144, 255)));
+
+    private static Brush Freeze(Brush b) { b.Freeze(); return b; }
+
     public BitmapSource? Image { get; set; }
     public List<Annotation> Annotations { get; private set; } = new();
     public Annotation? Selected { get; set; }
@@ -33,6 +37,7 @@ public sealed class CanvasView : FrameworkElement
     private bool movedYet;
     private int resizeHandle = -1;
     private Rect? cropDraft;
+    private Rect? cutoutDraft;
 
     // Visible region in original-image coordinates; annotations always use those coordinates.
     public Rect CropArea
@@ -151,6 +156,11 @@ public sealed class CanvasView : FrameworkElement
                 dc.DrawRectangle(Brushes.White, new Pen(Brushes.DodgerBlue, 1.5), new Rect(h.X - HandleSize / 2, h.Y - HandleSize / 2, HandleSize, HandleSize));
         }
 
+        if (includeSelection && cutoutDraft is Rect m)
+        {
+            dc.DrawRectangle(CutoutFillBrush, new Pen(Brushes.DodgerBlue, 1.5) { DashStyle = DashStyles.Dash }, m);
+        }
+
         if (includeSelection && cropDraft is Rect c)
         {
             var dim = new SolidColorBrush(Color.FromArgb(0x99, 0, 0, 0));
@@ -180,6 +190,8 @@ public sealed class CanvasView : FrameworkElement
                 return Corners(new Rect(s.P1, s.P2));
             case RedactAnnotation r:
                 return Corners(new Rect(r.P1, r.P2));
+            case MovePatchAnnotation m:
+                return Corners(new Rect(m.P1, m.P2));
             default:
                 return [];
         }
@@ -203,6 +215,7 @@ public sealed class CanvasView : FrameworkElement
         {
             case ShapeAnnotation s: (p1, p2) = (s.P1, s.P2); break;
             case RedactAnnotation r: (p1, p2) = (r.P1, r.P2); break;
+            case MovePatchAnnotation m: (p1, p2) = (m.P1, m.P2); break;
             default: p1 = p2 = default; break;
         }
     }
@@ -213,6 +226,7 @@ public sealed class CanvasView : FrameworkElement
         {
             case ShapeAnnotation s: (s.P1, s.P2) = (p1, p2); break;
             case RedactAnnotation r: (r.P1, r.P2) = (p1, p2); break;
+            case MovePatchAnnotation m: (m.P1, m.P2) = (p1, p2); break;
         }
     }
 
@@ -277,6 +291,11 @@ public sealed class CanvasView : FrameworkElement
                     movedYet = false;
                     CaptureMouse();
                     break;
+                }
+                if (Selected == null)
+                {
+                    cutoutDraft = new Rect(p, p);
+                    CaptureMouse();
                 }
                 InvalidateVisual();
                 return;
@@ -355,6 +374,11 @@ public sealed class CanvasView : FrameworkElement
             if (movedYet) Selected.Move(delta);
             lastPoint = p;
         }
+        else if (cutoutDraft != null)
+        {
+            var full = new Rect(0, 0, Image!.PixelWidth, Image.PixelHeight);
+            cutoutDraft = Rect.Intersect(new Rect(dragStart, p), full);
+        }
         else if (cropDraft != null)
         {
             var full = new Rect(0, 0, Image!.PixelWidth, Image.PixelHeight);
@@ -385,6 +409,22 @@ public sealed class CanvasView : FrameworkElement
         {
             moving = false;
             if (movedYet) Changed?.Invoke();
+            return;
+        }
+
+        if (cutoutDraft is Rect m)
+        {
+            cutoutDraft = null;
+            if (!m.IsEmpty && m.Width >= 8 && m.Height >= 8)
+            {
+                Changing?.Invoke();
+                var patch = new MovePatchAnnotation { P1 = m.TopLeft, P2 = m.BottomRight, Patch = MovePatchAnnotation.Capture(Image!, m) };
+                Annotations.Add(new RedactAnnotation { Mode = RedactMode.Fill, P1 = m.TopLeft, P2 = m.BottomRight });
+                Annotations.Add(patch);
+                Selected = patch;
+                Changed?.Invoke();
+            }
+            Refresh();
             return;
         }
 

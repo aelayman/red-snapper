@@ -20,6 +20,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="RedSnapper.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Remove="RedSnapper.Tests\**" />
     <EmbeddedResource Remove="RedSnapper.Tests\**" />
     <None Remove="RedSnapper.Tests\**" />
